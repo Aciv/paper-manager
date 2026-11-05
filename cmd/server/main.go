@@ -1,7 +1,6 @@
 // Package main starts the shared Papers Manager server runtime.
 //
-// @title           paper_manager API
-// @version         1.0.1
+// Product identity and version are embedded from the root product.json.
 // @description     Paper upload and reading service API.
 // @BasePath        /
 package main

@@ -1,8 +1,6 @@
 {
   "schemaVersion": 1,
   "server": {
-    "name": "papers-manager",
-    "version": "1.0.1",
     "transports": [
       "streamable-http"
     ],
@@ -1013,7 +1011,7 @@
     {
       "name": "papers_manager_document_structure",
       "title": "Read the source outline",
-      "description": "Read the persisted source outline, recognition generation, section page/bbox/block/Markdown hints, and diagnostics. Never infers an outline.",
+      "description": "Read the persisted source outline, recognition generation, section page/bbox/block/Markdown hints, and diagnostics. Never infers an outline. Includes lazily repaired native outline ranges and readingOutline (Markdown heading ordinals, separate from native ordinals), with readingIndexVersion. Unmapped ranges remain -1; References and appendices form separate boundaries.",
       "inputSchema": {
         "type": "object",
         "additionalProperties": false,
@@ -1038,7 +1036,7 @@
     {
       "name": "papers_manager_document_read_section",
       "title": "Read one source section",
-      "description": "Read a source section by ordinal. Default mode=markdown preserves the original section/markdown/diagnostics response (up to 4 MiB). Explicit mode=blocks returns paginated blocks including child sections; mode=range returns a half-open block_range without text, with optional paginated IDs via include_ids=true. Blocks/range return recognition_generation; use expected_generation across calls. Missing block mappings return UNAVAILABLE in blocks/range mode; Markdown mapping remains independent.",
+      "description": "Read a source section. Prefer mode=markdown_chunk (12 KiB default, 48 KiB maximum), index=source for stable native ordinals or index=reading for document_structure.readingOutline ordinals. Follow next_cursor while has_more; recognition_generation binds all fragments. Unknown ranges return range_known=false with diagnostics; use reading index or sequential Markdown chunks. Sources include page/block/evidence links. Legacy mode=markdown (default) still returns the full section up to 4 MiB. mode=blocks/range retain paginated block behavior. Chunk options are only valid in markdown_chunk mode.",
       "inputSchema": {
         "type": "object",
         "additionalProperties": false,
@@ -1057,7 +1055,8 @@
             "enum": [
               "markdown",
               "blocks",
-              "range"
+              "range",
+              "markdown_chunk"
             ],
             "default": "markdown"
           },
@@ -1080,6 +1079,25 @@
           "expected_generation": {
             "type": "integer",
             "minimum": 0
+          },
+          "index": {
+            "type": "string",
+            "enum": [
+              "source",
+              "reading"
+            ],
+            "description": "Only for markdown_chunk; reading selects the supplemental Markdown index."
+          },
+          "max_bytes": {
+            "type": "integer",
+            "minimum": 4,
+            "maximum": 49152,
+            "description": "Chunk body byte budget; default 12288. Not a token limit."
+          },
+          "cursor": {
+            "type": "string",
+            "maxLength": 2048,
+            "description": "Opaque next_cursor from the preceding chunk; do not construct."
           }
         },
         "required": [
@@ -1098,7 +1116,7 @@
     {
       "name": "papers_manager_document_read_markdown",
       "title": "Read parsed Markdown",
-      "description": "Read bounded parsed Markdown with page count and recognition generation. Responses above the MCP limit fail with PAYLOAD_TOO_LARGE.",
+      "description": "Prefer mode=chunk for sequential Markdown reading (12 KiB default, max 48 KiB) when section ranges are unavailable. Follow has_more/next_cursor; source mappings and generation accompany each fragment. Legacy omitted mode or mode=full returns the complete Markdown up to 16 MiB. Chunk options require mode=chunk. References are not removed: use the reading outline to select body sections and appendices as needed.",
       "inputSchema": {
         "type": "object",
         "additionalProperties": false,
@@ -1106,6 +1124,26 @@
           "document_id": {
             "type": "string",
             "format": "uuid"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "chunk",
+              "full"
+            ]
+          },
+          "max_bytes": {
+            "type": "integer",
+            "minimum": 4,
+            "maximum": 49152
+          },
+          "cursor": {
+            "type": "string",
+            "maxLength": 2048
+          },
+          "expected_generation": {
+            "type": "integer",
+            "minimum": 0
           }
         },
         "required": [

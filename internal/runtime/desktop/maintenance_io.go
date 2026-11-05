@@ -11,6 +11,9 @@ import (
 	"reflect"
 	"runtime"
 	"strings"
+	"unicode"
+
+	"paperMaster/internal/product"
 )
 
 type bundleFile struct {
@@ -191,7 +194,8 @@ func readBundleManifest(root string) (bundleManifest, string, error) {
 		return record, "", fmt.Errorf("unsupported desktop platform")
 	}
 	if record.Schema != 1 || record.Distribution != "internal-validation-only" || record.Target != target ||
-		record.Application.ID != "papers-manager" || record.Application.DisplayName != "paper_manager" ||
+		record.Application.ID != product.Info().ID || strings.TrimSpace(record.Application.DisplayName) == "" ||
+		strings.IndexFunc(record.Application.DisplayName, unicode.IsControl) >= 0 ||
 		(record.Profile != "hybrid" && record.Profile != "rules") ||
 		record.Compatibility != (Compatibility{PostgresMajor: 17, DataFormat: 1, TaskPayload: 1}) {
 		return record, "", fmt.Errorf("unsupported product, platform or data/queue compatibility")

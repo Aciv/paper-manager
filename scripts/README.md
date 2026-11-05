@@ -3,6 +3,10 @@
 Scripts are grouped by purpose. Tests have one unified entry point per type and
 one dispatcher at the repository root.
 
+Product metadata comes from the root `product.json`. Read it with
+`python scripts/product_metadata.py` or `--field version`; build/release tools
+use the same file without synchronizing package-specific application versions.
+
 ## Test entry points
 
 ```bash

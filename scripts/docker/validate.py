@@ -84,7 +84,7 @@ def main() -> int:
     report["working_tree_changes"] = bool(subprocess.check_output(
         ["git", "status", "--porcelain"], cwd=ROOT, text=True,
     ).strip())
-    version = json.loads((ROOT / "packaging/desktop/product.json").read_text())["version"]
+    version = json.loads((ROOT / "product.json").read_text())["version"]
     token = secrets.token_hex(32)
     env_file = output / (project + ".env")
     data = output / (project + "-data")

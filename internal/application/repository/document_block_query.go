@@ -53,6 +53,10 @@ func (r *documentRepository) QueryBlocks(
 		if result.Range != nil {
 			query = query.Where("order_index >= ? AND order_index < ?", result.Range.Start, result.Range.End)
 		}
+		if input.CodepointRange != nil {
+			query = query.Where("markdown_codepoint_end > ? AND markdown_codepoint_start < ?",
+				input.CodepointRange.Start, input.CodepointRange.End)
+		}
 		if input.PageNumber > 0 {
 			query = query.Where("page_number = ?", input.PageNumber)
 		}
@@ -92,6 +96,9 @@ func (r *documentRepository) QueryBlocks(
 			return paged.Pluck("id", &result.BlockIDs).Error
 		}
 		result.Items = []types.Block{}
+		if input.LocationsOnly {
+			paged = paged.Omit("text", "url", "asset_key")
+		}
 		return paged.Find(&result.Items).Error
 	}, &sql.TxOptions{Isolation: sql.LevelRepeatableRead, ReadOnly: true})
 	if err != nil && !errors.Is(err, sql.ErrNoRows) &&
@@ -121,7 +128,7 @@ func sourceSectionBlockRange(
 			if next.StartBlockOrdinal < section.StartBlockOrdinal {
 				return nil, nil, types.ErrSourceRangeUnavailable
 			}
-			end = next.StartBlockOrdinal
+			end = min(end, next.StartBlockOrdinal)
 			break
 		}
 		return &section, &types.BlockRange{Start: section.StartBlockOrdinal, End: end}, nil

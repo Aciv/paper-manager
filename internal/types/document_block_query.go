@@ -17,6 +17,9 @@ type BlockRange struct {
 // DocumentBlockQuery selects one source section, an ordinal range, explicit IDs,
 // or a page. A range response never loads block text.
 type DocumentBlockQuery struct {
+	// Internal selectors for compact source mapping; not accepted from tool JSON.
+	CodepointRange     *BlockRange `json:"-"`
+	LocationsOnly      bool        `json:"-"`
 	SectionOrdinal     *int        `json:"ordinal,omitempty"`
 	Range              *BlockRange `json:"block_range,omitempty"`
 	BlockIDs           []string    `json:"block_ids,omitempty"`

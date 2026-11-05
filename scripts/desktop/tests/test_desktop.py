@@ -10,7 +10,7 @@ import tarfile
 import tempfile
 import unittest
 import zipfile
-from desktop_bundle import extract, inventory, sha256, verify, write_json
+from desktop_bundle import extract, inventory, render_user_guide, sha256, verify, write_json
 import contextlib
 import importlib.util
 from unittest import mock
@@ -177,7 +177,9 @@ class DeliveryTests(unittest.TestCase):
                 self.assertTrue(os.access(destination / "paper_manager", os.X_OK))
             guide = destination / "README.md"
             original_guide = guide.read_bytes()
-            self.assertEqual(original_guide, (Path(__file__).resolve().parents[3] / "packaging/desktop/USER.md").read_bytes())
+            self.assertEqual(original_guide.decode("utf-8"), render_user_guide(
+                Path(__file__).resolve().parents[3] / "packaging/desktop/USER.md", exported["application"],
+            ))
             self.assertTrue((destination / "LICENSE").is_file())
             guide.write_bytes(b"modified installation instructions")
             with self.assertRaises(ValueError):

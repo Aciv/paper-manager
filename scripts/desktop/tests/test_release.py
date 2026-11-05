@@ -25,7 +25,7 @@ class ReleaseTests(unittest.TestCase):
 
     def test_current_product_has_matching_release_notes(self):
         root = Path(__file__).resolve().parents[3]
-        product = json.loads((root / "packaging/desktop/product.json").read_text())
+        product = json.loads((root / "product.json").read_text())
         self.assertTrue(release_notes(root / "packaging/desktop/releases", product["version"]))
 
     def test_upgrade_fixture_accepts_future_patch_versions(self):

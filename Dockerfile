@@ -14,6 +14,7 @@ RUN --mount=type=cache,target=/go/pkg/mod \
     HTTP_PROXY="$HTTP_PROXY" HTTPS_PROXY="${HTTPS_PROXY:-$HTTP_PROXY}" NO_PROXY="$NO_PROXY" \
     http_proxy="$HTTP_PROXY" https_proxy="${HTTPS_PROXY:-$HTTP_PROXY}" no_proxy="$NO_PROXY" \
     GOPROXY="$GOPROXY" go mod download
+COPY product.json product_embed.go ./
 COPY cmd/server ./cmd/server
 COPY internal ./internal
 COPY gen ./gen
@@ -27,7 +28,7 @@ RUN --mount=type=cache,target=/go/pkg/mod \
 FROM alpine:3.20 AS runtime-assets
 
 FROM scratch
-ARG VERSION=1.0.1
+ARG VERSION=dev
 ARG VCS_REF=unknown
 LABEL org.opencontainers.image.title="paper_manager API" \
       org.opencontainers.image.version=$VERSION \

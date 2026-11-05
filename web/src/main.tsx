@@ -1,4 +1,5 @@
 import './browserPolyfills.ts';
+import { product } from './product';
 import { ChangeEvent, DragEvent as ReactDragEvent, FormEvent, lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { ErrorBoundary } from './ErrorBoundary';
@@ -1079,7 +1080,7 @@ function App() {
     <aside className={`document-sidebar${sidebarCollapsed ? ' collapsed' : ''}`}>
       {!sidebarCollapsed && <>
       <div className="console-sidebar-head">
-        <div className="brand"><p className="eyebrow">paper_manager · 1.0.1</p><h1>论文管理端</h1><a className="library-back-link" href="#/library" target="_blank" rel="noreferrer">打开论文阅读库</a></div>
+        <div className="brand"><p className="eyebrow">{product.display_name} · {product.version}</p><h1>论文管理端</h1><a className="library-back-link" href="#/library" target="_blank" rel="noreferrer">打开论文阅读库</a></div>
         <button className="console-collapse" type="button" onClick={() => setSidebarCollapsed(true)} aria-expanded="true" aria-controls="console-sidebar" title="收起左栏">«</button>
       </div>
 

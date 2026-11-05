@@ -5,6 +5,7 @@ import hashlib
 import http.client
 import json
 import os
+import re
 from pathlib import Path, PurePosixPath
 import shutil
 import ssl
@@ -13,6 +14,29 @@ import time
 import urllib.error
 import urllib.request
 import zipfile
+
+
+def load_product(root: Path) -> dict:
+    """Read the sole source metadata; sealed bundles retain their own snapshot."""
+    value = json.loads((root / "product.json").read_text(encoding="utf-8"))
+    if not isinstance(value, dict) or any(not isinstance(value.get(key), str) for key in
+                                          ("id", "display_name", "version", "license")):
+        raise ValueError("product.json requires id, display_name, version and license strings")
+    if not re.fullmatch(r"[a-z][a-z0-9-]{1,63}", value["id"]) or not re.fullmatch(
+        r"[0-9]+\.[0-9]+\.[0-9]+", value["version"],
+    ):
+        raise ValueError("product.json id or version is invalid")
+    for key in ("display_name", "license"):
+        if not value[key].strip() or any(ord(char) < 32 or ord(char) == 127 for char in value[key]):
+            raise ValueError(f"product.json {key} must be nonempty text without control characters")
+    return value
+
+
+def render_user_guide(path: Path, product: dict) -> str:
+    text = path.read_text(encoding="utf-8")
+    for key in ("display_name", "version"):
+        text = text.replace("{{" + key + "}}", product[key])
+    return text
 
 
 def sha256(path: Path) -> str:

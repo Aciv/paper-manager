@@ -9,6 +9,9 @@ import (
 	"io"
 	"path/filepath"
 	"strings"
+	"sync"
+
+	"golang.org/x/sync/singleflight"
 
 	"paperMaster/internal/logger"
 	"paperMaster/internal/types"
@@ -20,10 +23,13 @@ import (
 var pngSignature = []byte{0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n'}
 
 type documentReadingService struct {
-	repo      interfaces.DocumentRepository
-	storage   interfaces.FileStorage
-	structure interfaces.DocumentStructureService
-	renderer  interfaces.PDFPageRenderer
+	repo         interfaces.DocumentRepository
+	storage      interfaces.FileStorage
+	structure    interfaces.DocumentStructureService
+	renderer     interfaces.PDFPageRenderer
+	indexMu      sync.Mutex
+	indexes      map[string]types.DocumentReadingStructure
+	indexFlights singleflight.Group
 }
 
 func NewDocumentReadingService(
@@ -223,7 +229,7 @@ func (s *documentReadingService) GetDocumentMarkdown(
 func (s *documentReadingService) GetDocumentReadingStructure(
 	ctx context.Context, id string,
 ) (types.DocumentReadingStructure, error) {
-	return s.structure.GetDocumentReadingStructure(ctx, id)
+	return s.readingStructure(ctx, id)
 }
 
 func (s *documentReadingService) getAvailableDocument(ctx context.Context, rawID string) (types.Document, error) {
@@ -299,7 +305,37 @@ func (s *documentReadingService) QueryDocumentBlocks(
 		seen[parsed] = true
 		query.BlockIDs[index] = parsed.String()
 	}
-	return s.repo.QueryBlocks(ctx, documentID, query)
+	var section *types.DocumentOutlineSection
+	if query.SectionOrdinal != nil {
+		structure, err := s.GetDocumentReadingStructure(ctx, id)
+		if err != nil {
+			return types.DocumentBlockPage{}, err
+		}
+		if query.ExpectedGeneration != nil && *query.ExpectedGeneration != structure.RecognitionGeneration {
+			return types.DocumentBlockPage{}, types.ErrSourceSnapshotChanged
+		}
+		for _, item := range structure.Outline.Sections {
+			if item.Ordinal == *query.SectionOrdinal {
+				copy := item
+				section = &copy
+				break
+			}
+		}
+		if section == nil {
+			return types.DocumentBlockPage{}, types.ErrInvalidBlockQuery
+		}
+		if section.StartBlockOrdinal < 0 || section.EndBlockOrdinal < section.StartBlockOrdinal {
+			return types.DocumentBlockPage{}, types.ErrSourceRangeUnavailable
+		}
+		query.SectionOrdinal = nil
+		query.Range = &types.BlockRange{Start: section.StartBlockOrdinal, End: section.EndBlockOrdinal}
+		query.ExpectedGeneration = &structure.RecognitionGeneration
+	}
+	result, err := s.repo.QueryBlocks(ctx, documentID, query)
+	if section != nil {
+		result.Section = section
+	}
+	return result, err
 }
 
 // GetDocumentPageCounts supports evidence batches without per-link database reads.

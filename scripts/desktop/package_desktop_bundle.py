@@ -10,7 +10,7 @@ import tarfile
 import tempfile
 import zipfile
 
-from desktop_bundle import inventory, sha256, verify, write_json
+from desktop_bundle import inventory, render_user_guide, sha256, verify, write_json
 
 ROOT = Path(__file__).resolve().parents[2]
 HARNESS = (
@@ -86,7 +86,10 @@ def package(
                 source = ROOT / "LICENSE"
             else:
                 source = ROOT / "packaging/desktop" / ("USER.md" if name in ("README.md", "INSTALL.md") else name)
-            shutil.copy2(source, staging / name)
+            if name in ("README.md", "INSTALL.md"):
+                (staging / name).write_text(render_user_guide(source, manifest["application"]), encoding="utf-8")
+            else:
+                shutil.copy2(source, staging / name)
         if layout == "maintenance":
             guide = staging / "README.md"
             legacy = (

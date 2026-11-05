@@ -256,3 +256,18 @@ migration 000033 为 documents 增加 source_lookup_mode，旧数据默认 auto�
 
 HTTP/MCP 参数与结果见 [导入及工作流契约](mcp/papers-manager-tools.md)。不新增 Python RPC、
 解析阶段、Markdown 直接导入或通用 processing 配置框架。
+
+## 产品元数据
+
+根目录 product.json 是产品 id/display_name/version/license 的唯一可编辑来源。
+product_embed.go 仅负责嵌入根资产，internal/product 负责解析和只读访问；MCP 握手、应用信息、
+Launcher 管理页使用该值。Go 可执行文件不依赖部署机器上的源码目录或外部版本文件。
+
+Vite 在构建时注入同一份元数据并生成 dist/product.json，用于预构建前端与打包的一致性检查；
+页面展示不额外请求版本接口。桌面/发行脚本直接读取根文件，bundle/package 清单保存该次
+构建的快照，不能在更新源码版本后追溯改写旧包。
+
+显示名称可调整；可执行文件名 paper_manager、MCP 工具前缀、已有数据目录与协议 schemaVersion
+是稳定技术标识，保持兼容。Docker 的 PAPER_MANAGER_VERSION 选择镜像标签，默认 latest；
+发行镜像构建脚本从根文件读取版本传入，不再维护默认的固定应用版本字符串。
+修改流程见 [构建与发行](../packaging/desktop/BUILD.md)。

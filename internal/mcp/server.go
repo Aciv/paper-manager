@@ -18,12 +18,13 @@ import (
 
 	"paperMaster/internal/config"
 	"paperMaster/internal/logger"
+	"paperMaster/internal/product"
 	"paperMaster/internal/types/interfaces"
 )
 
-const (
-	serverName    = "papers-manager"
-	serverVersion = "1.0.1"
+var (
+	serverName    = product.Info().ID
+	serverVersion = product.Info().Version
 )
 
 //go:embed manifest.json
@@ -36,8 +37,6 @@ type manifest struct {
 }
 
 type manifestServer struct {
-	Name           string `json:"name"`
-	Version        string `json:"version"`
 	ToolNamePrefix string `json:"toolNamePrefix"`
 }
 
@@ -104,7 +103,7 @@ func NewToolServer(
 	if err := json.Unmarshal(manifestJSON, &spec); err != nil {
 		return nil, fmt.Errorf("decode MCP manifest: %w", err)
 	}
-	if spec.SchemaVersion != 1 || spec.Server.Name != serverName || spec.Server.Version != serverVersion {
+	if spec.SchemaVersion != 1 {
 		return nil, fmt.Errorf("unsupported MCP manifest")
 	}
 	if spec.Server.ToolNamePrefix != "papers_manager_" {
@@ -125,7 +124,7 @@ func NewToolServer(
 	assignToolBudgets(spec.Tools, s.registry, budgets)
 
 	s.server = sdk.NewServer(&sdk.Implementation{
-		Name: serverName, Title: "paper_manager", Version: serverVersion,
+		Name: serverName, Title: product.Info().DisplayName, Version: serverVersion,
 	}, &sdk.ServerOptions{
 		Instructions: fmt.Sprintf("Use papers_manager_ tools. Keep one writer per document; note workers write directly and return "+
 			"compact saved revisions, not Markdown drafts. Pipeline ready documents when markdown succeeds without "+

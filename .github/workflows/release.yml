@@ -32,9 +32,11 @@ jobs:
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           gh api "repos/$GH_REPO/actions/runs?head_sha=$GITHUB_SHA&per_page=100" > "$RUNNER_TEMP/runs.json"
           run_id=$(python scripts/desktop/prepare_release.py --revision "$GITHUB_SHA" --runs "$RUNNER_TEMP/runs.json")
-          version=$(python -c 'import json; print(json.load(open("packaging/desktop/product.json"))["version"])')
+          version=$(python scripts/product_metadata.py --field version)
+          display_name=$(python scripts/product_metadata.py --field display_name)
           echo "run_id=$run_id" >> "$GITHUB_OUTPUT"
           echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "display_name=$display_name" >> "$GITHUB_OUTPUT"
           echo "Source: $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
           echo "Reusing tested artifacts: https://github.com/$GH_REPO/actions/runs/$run_id" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/download-artifact@v4
@@ -47,6 +49,7 @@ jobs:
         shell: bash
         env:
           VERSION: ${{ steps.source.outputs.version }}
+          DISPLAY_NAME: ${{ steps.source.outputs.display_name }}
         run: |
           python scripts/desktop/prepare_release.py --revision "$GITHUB_SHA" \
             --version "$VERSION" --artifacts "$RUNNER_TEMP/release-artifacts" > "$RUNNER_TEMP/archives.txt"
@@ -65,5 +68,5 @@ jobs:
           Tested run: https://github.com/$GH_REPO/actions/runs/${{ steps.source.outputs.run_id }}
           EOF
           gh release create "$tag" --draft --target "$GITHUB_SHA" \
-            --title "paper_manager $VERSION" --notes-file "$RUNNER_TEMP/release-notes.md" "${archives[@]}"
+            --title "$DISPLAY_NAME $VERSION" --notes-file "$RUNNER_TEMP/release-notes.md" "${archives[@]}"
           echo "Draft Release: https://github.com/$GH_REPO/releases" >> "$GITHUB_STEP_SUMMARY"

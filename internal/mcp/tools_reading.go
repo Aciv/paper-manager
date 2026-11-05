@@ -24,6 +24,9 @@ type documentReadSectionInput struct {
 	Page               int    `json:"page"`
 	PageSize           int    `json:"page_size"`
 	ExpectedGeneration *int64 `json:"expected_generation"`
+	Index              string `json:"index"`
+	MaxBytes           int    `json:"max_bytes"`
+	Cursor             string `json:"cursor"`
 }
 
 func (s *ToolServer) documentStructure(ctx context.Context, raw json.RawMessage) (any, error) {
@@ -38,6 +41,18 @@ func (s *ToolServer) documentReadSection(ctx context.Context, raw json.RawMessag
 	var input documentReadSectionInput
 	if err := decodeToolArgs(raw, &input); err != nil {
 		return nil, err
+	}
+	if input.Mode == "markdown_chunk" {
+		if input.IncludeIDs || input.Page != 0 || input.PageSize != 0 {
+			return nil, errInvalidToolInput
+		}
+		return s.reading.GetDocumentMarkdownChunk(ctx, input.DocumentID, types.DocumentMarkdownChunkQuery{
+			SectionOrdinal: &input.Ordinal, Index: input.Index, MaxBytes: input.MaxBytes,
+			Cursor: input.Cursor, ExpectedGeneration: input.ExpectedGeneration,
+		})
+	}
+	if input.MaxBytes != 0 || input.Cursor != "" || input.Index != "" {
+		return nil, errInvalidToolInput
 	}
 	if input.Mode == "" || input.Mode == "markdown" {
 		return s.documentReadSectionMarkdown(ctx, input)
@@ -105,9 +120,23 @@ func (s *ToolServer) documentReadSectionMarkdown(
 }
 
 func (s *ToolServer) documentReadMarkdown(ctx context.Context, raw json.RawMessage) (any, error) {
-	var input documentIDInput
+	var input struct {
+		DocumentID string `json:"document_id"`
+		Mode       string `json:"mode"`
+		types.DocumentMarkdownChunkQuery
+	}
 	if err := decodeToolArgs(raw, &input); err != nil {
 		return nil, err
+	}
+	if input.Mode == "chunk" {
+		if input.SectionOrdinal != nil {
+			return nil, errInvalidToolInput
+		}
+		return s.reading.GetDocumentMarkdownChunk(ctx, input.DocumentID, input.DocumentMarkdownChunkQuery)
+	}
+	if (input.Mode != "" && input.Mode != "full") || input.Cursor != "" || input.MaxBytes != 0 ||
+		input.Index != "" || input.ExpectedGeneration != nil {
+		return nil, errInvalidToolInput
 	}
 	markdown, err := s.reading.GetDocumentMarkdown(ctx, input.DocumentID)
 	if err != nil {

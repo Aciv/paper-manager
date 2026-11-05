@@ -5,6 +5,7 @@ import math
 import re
 from bisect import bisect_left
 from dataclasses import dataclass
+from difflib import SequenceMatcher
 
 import document_parser_pb2
 
@@ -35,10 +36,11 @@ class _Candidate:
 def select_source_outline(pdf, markdown: str, blocks, checkpoint=None):
     """Prefer a usable native outline, otherwise derive final-Markdown headings."""
     diagnostics: list[str] = []
-    native = _native_candidates(pdf, blocks, diagnostics, checkpoint)
-    if native:
-        return _build_outline("pdf_outline", native, blocks, len(markdown), diagnostics)
+    native = _native_candidates(pdf, markdown, blocks, diagnostics, checkpoint)
     headings = _markdown_candidates(markdown, blocks, diagnostics, checkpoint)
+    if native:
+        _repair_native_from_headings(native, headings, diagnostics)
+        return _build_outline("pdf_outline", native, blocks, len(markdown), diagnostics, headings)
     if headings:
         return _build_outline("markdown_headings", headings, blocks, len(markdown), diagnostics)
     _diagnose(diagnostics, "outline_unavailable")
@@ -49,7 +51,7 @@ def select_source_outline(pdf, markdown: str, blocks, checkpoint=None):
     )
 
 
-def _native_candidates(pdf, blocks, diagnostics: list[str], checkpoint=None) -> list[_Candidate]:
+def _native_candidates(pdf, markdown, blocks, diagnostics: list[str], checkpoint=None) -> list[_Candidate]:
     try:
         toc = pdf.get_toc(simple=False)
     except Exception:
@@ -105,7 +107,10 @@ def _native_candidates(pdf, blocks, diagnostics: list[str], checkpoint=None) -> 
                     )
                 except (AttributeError, TypeError, ValueError, IndexError):
                     exact_destination = False
-        block = _nearest_page_block(blocks_by_page.get(page_number), y if exact_destination else None)
+        block = _match_page_block(
+            blocks_by_page.get(page_number), title, markdown,
+            (x, y) if exact_destination else None,
+        )
         result.append(_Candidate(
             title=title,
             level=level,
@@ -129,6 +134,7 @@ def _markdown_candidates(markdown: str, blocks, diagnostics: list[str], checkpoi
         offsets.append(offset)
         offset += len(line)
     in_fence = False
+    in_comment = False
     fence_char = ""
     fence_size = 0
     stack: list[int] = []
@@ -140,15 +146,25 @@ def _markdown_candidates(markdown: str, blocks, diagnostics: list[str], checkpoi
             checkpoint()
         line = lines[index].rstrip("\r\n")
         fence = _FENCE.match(line)
-        if fence:
-            marker = fence.group(1)
-            if not in_fence:
-                in_fence, fence_char, fence_size = True, marker[0], len(marker)
-            elif marker[0] == fence_char and len(marker) >= fence_size:
+        if in_fence:
+            if (fence and fence.group(1)[0] == fence_char
+                    and len(fence.group(1)) >= fence_size
+                    and not line[fence.end():].strip()):
                 in_fence = False
             index += 1
             continue
-        if in_fence:
+        if in_comment:
+            in_comment = "-->" not in line
+            index += 1
+            continue
+        if line.lstrip().startswith("<!--"):
+            in_comment = "-->" not in line
+            index += 1
+            continue
+        if fence:
+            marker = fence.group(1)
+            if marker[0] != "`" or "`" not in line[fence.end():]:
+                in_fence, fence_char, fence_size = True, marker[0], len(marker)
             index += 1
             continue
         match = _ATX_HEADING.match(line)
@@ -166,6 +182,8 @@ def _markdown_candidates(markdown: str, blocks, diagnostics: list[str], checkpoi
         if heading_level:
             title = _markdown_heading_title(heading_title)
             if title:
+                if _backmatter(title):
+                    heading_level = 1
                 while stack and stack[-1] >= heading_level:
                     stack.pop()
                 level = min(len(stack) + 1, MAX_OUTLINE_DEPTH)
@@ -188,7 +206,10 @@ def _markdown_candidates(markdown: str, blocks, diagnostics: list[str], checkpoi
     return result
 
 
-def _build_outline(source: str, candidates: list[_Candidate], blocks, markdown_length: int, diagnostics):
+def _build_outline(
+    source: str, candidates: list[_Candidate], blocks, markdown_length: int,
+    diagnostics, headings=None,
+):
     last_block = -1
     last_markdown = -1
     for candidate in candidates:
@@ -214,12 +235,27 @@ def _build_outline(source: str, candidates: list[_Candidate], blocks, markdown_l
                 end_index = later
                 break
         successor = candidates[end_index] if end_index < len(candidates) else None
-        end_block = successor.start_block if successor is not None and successor.start_block >= 0 else len(blocks)
-        if candidate.start_block < 0:
-            end_block = -1
-        markdown_end = successor.markdown_start if successor is not None and successor.markdown_start >= 0 else markdown_length
-        if candidate.markdown_start < 0:
-            markdown_end = -1
+        limited = any(code in diagnostics for code in (
+            "pdf_outline_item_limit", "markdown_outline_item_limit",
+        ))
+        end_block = successor.start_block if successor is not None else (-1 if limited else len(blocks))
+        markdown_end = successor.markdown_start if successor is not None else (-1 if limited else markdown_length)
+        # A missing successor mapping is not EOF. Unknown intervals stay paired
+        # at -1 for the existing protobuf/Go outline contract.
+        if candidate.start_block < 0 or end_block < candidate.start_block:
+            candidate.start_block, end_block = -1, -1
+        if candidate.markdown_start < 0 or markdown_end < candidate.markdown_start:
+            candidate.markdown_start, markdown_end = -1, -1
+        for heading in headings or candidates:
+            if (candidate.markdown_start >= 0
+                    and heading.markdown_start > candidate.markdown_start
+                    and _backmatter(heading.title)
+                    and markdown_end >= 0 and heading.markdown_start < markdown_end):
+                markdown_end = heading.markdown_start
+                if candidate.start_block >= 0 and heading.start_block >= candidate.start_block:
+                    end_block = heading.start_block
+        if candidate.start_block < 0 or candidate.markdown_start < 0:
+            _diagnose(diagnostics, "outline_range_unavailable")
         end_page, end_x, end_y = _section_end(blocks, candidate, end_block)
         parent = -1
         for previous in range(index - 1, -1, -1):
@@ -242,6 +278,23 @@ def _build_outline(source: str, candidates: list[_Candidate], blocks, markdown_l
             markdown_codepoint_start=candidate.markdown_start,
             markdown_codepoint_end=markdown_end,
         ))
+    for section in sections:
+        if section.parent_ordinal < 0:
+            continue
+        parent = sections[section.parent_ordinal]
+        if (parent.markdown_codepoint_start < 0
+                or section.markdown_codepoint_start < parent.markdown_codepoint_start
+                or section.markdown_codepoint_start > parent.markdown_codepoint_end):
+            section.start_block_ordinal = section.end_block_ordinal = -1
+            section.markdown_codepoint_start = section.markdown_codepoint_end = -1
+        elif section.markdown_codepoint_end > parent.markdown_codepoint_end:
+            section.markdown_codepoint_end = parent.markdown_codepoint_end
+            if parent.start_block_ordinal < 0:
+                section.start_block_ordinal = section.end_block_ordinal = -1
+            elif section.start_block_ordinal >= 0:
+                section.end_block_ordinal = min(section.end_block_ordinal, parent.end_block_ordinal)
+            section.end_page = parent.end_page
+            section.end_x, section.end_y = parent.end_x, parent.end_y
     return document_parser_pb2.RecognitionOutline(
         schema_version=OUTLINE_SCHEMA_VERSION,
         source=source,
@@ -257,15 +310,66 @@ def _section_end(blocks, candidate: _Candidate, end_block: int):
     return candidate.start_page, candidate.start_x, candidate.start_y
 
 
-def _nearest_page_block(page_index, y: float | None):
+def _normalized_title(value):
+    text = _markdown_heading_title(value).casefold()
+    text = re.sub(r"^[#\s]*(?:\d+(?:\.\d+)*[.)]?|[a-z][.)])\s+", "", text)
+    return " ".join(re.findall(r"[^\W_]+", text))
+
+
+def _backmatter(title):
+    text = _normalized_title(title)
+    if text.startswith(("附录", "参考文献")):
+        return True
+    return bool(re.match(
+        r"^(?:references|bibliography|参考文献|appendix|appendices|附录)(?:\b|[\s一二三四五六七八九十])",
+        text,
+    ))
+
+
+def _match_page_block(page_index, title, markdown, point):
     if not page_index:
         return None
-    page_blocks, positions = page_index
-    if y is None:
-        return page_blocks[0]
-    index = bisect_left(positions, y)
-    candidates = page_blocks[max(0, index - 1): min(len(page_blocks), index + 1)]
-    return min(candidates, key=lambda block: abs(block.bbox_y0 - y))
+    blocks, _ = page_index
+    wanted = _normalized_title(title)
+    ranked = []
+    for block in blocks:
+        snippet = markdown[block.markdown_codepoint_start:block.markdown_codepoint_end]
+        first = snippet.strip().splitlines()[:2]
+        actual = _normalized_title(" ".join(first))
+        similarity = SequenceMatcher(None, wanted, actual).ratio() if actual else 0
+        if actual == wanted or (similarity >= 0.88 and len(wanted) >= 5):
+            distance = 0 if point is None else math.hypot(
+                block.bbox_x0 - point[0], block.bbox_y0 - point[1],
+            )
+            ranked.append((1 - similarity, distance, block.ordinal, block))
+    if ranked:
+        ranked.sort(key=lambda item: item[:3])
+        if len(ranked) == 1 or ranked[0][:2] != ranked[1][:2]:
+            return ranked[0][3]
+        return None
+    if point is None:
+        return None
+    nearest = min(blocks, key=lambda b: math.hypot(b.bbox_x0 - point[0], b.bbox_y0 - point[1]))
+    if math.hypot(nearest.bbox_x0 - point[0], nearest.bbox_y0 - point[1]) <= 36:
+        return nearest
+    return None
+
+
+def _repair_native_from_headings(native, headings, diagnostics):
+    by_title = {}
+    for heading in headings:
+        by_title.setdefault(_normalized_title(heading.title), []).append(heading)
+    for item in native:
+        matches = by_title.get(_normalized_title(item.title), [])
+        if item.start_page > 0:
+            same_page = [h for h in matches if h.start_page == item.start_page]
+            if same_page:
+                matches = same_page
+        if len(matches) == 1:
+            item.start_block = matches[0].start_block
+            item.markdown_start = matches[0].markdown_start
+    if len(native) <= 1 and len(headings) > len(native):
+        _diagnose(diagnostics, "markdown_reading_index_available")
 
 
 def _block_for_markdown_offset(blocks, starts, offset: int):
@@ -273,7 +377,10 @@ def _block_for_markdown_offset(blocks, starts, offset: int):
         return None
     index = bisect_left(starts, offset)
     candidates = blocks[max(0, index - 1): min(len(blocks), index + 1)]
-    containing = [block for block in candidates if block.markdown_codepoint_start <= offset <= block.markdown_codepoint_end]
+    containing = [
+        block for block in candidates
+        if block.markdown_codepoint_start <= offset < block.markdown_codepoint_end
+    ]
     if containing:
         return containing[0]
     return min(candidates, key=lambda block: (abs(block.markdown_codepoint_start - offset), block.ordinal))

@@ -31,17 +31,21 @@ cp .env.example .env
 
 ```dotenv
 PAPER_MANAGER_IMAGE_PREFIX=paper-manager-local
-PAPER_MANAGER_VERSION=1.0.1
+PAPER_MANAGER_VERSION=latest
 POSTGRES_PASSWORD=your_local_password
 WEB_PORT=5173
 MCP_PORT=8090
 ```
+
+`PAPER_MANAGER_VERSION` 是镜像选择标签（默认 latest），应用自己的版本来自根 product.json。
+本机发行构建在下一步自动从根文件读取版本；无需在 .env 里重复维护它。
 
 数据库密码使用字母、数字、下划线或连字符，避免数据库 URL 转义问题。
 可选填写 `MCP_TOKEN`；填写后，Agent 客户端也要携带相同 token。
 与开发版同时运行时，改用未被占用的网页/MCP 端口。
 
 ```bash
+export PAPER_MANAGER_VERSION=$(python ../../scripts/product_metadata.py --field version)
 docker compose -f compose.yaml -f compose.build.yaml build
 docker compose -f compose.yaml up -d --no-build
 ```

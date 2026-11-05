@@ -8,17 +8,21 @@ from pathlib import Path
 import re
 
 from check_desktop_package import verify_checksum
+from desktop_bundle import load_product
 
 TARGETS = {"linux-x86_64", "windows-x86_64", "macos-arm64"}
 
 
-def release_notes(notes_dir: Path, version: str) -> str:
+def release_notes(notes_dir: Path, version: str, display_name: str | None = None) -> str:
     if not re.fullmatch(r"\d+\.\d+\.\d+", version):
         raise ValueError("invalid application version")
     content = (notes_dir / f"{version}.md").read_text(encoding="utf-8").strip()
-    if not content.startswith(f"# paper_manager {version}\n"):
+    heading, separator, body = content.partition("\n")
+    if not separator or not heading.startswith("# ") or not heading.endswith(" " + version):
         raise ValueError("release notes are missing the matching version heading")
-    return content + "\n"
+    if display_name is None:
+        display_name = load_product(Path(__file__).resolve().parents[2])["display_name"]
+    return f"# {display_name} {version}\n{body}\n"
 
 
 def select_test_run(runs: list[dict], revision: str) -> int:
