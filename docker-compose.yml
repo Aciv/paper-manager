@@ -1,4 +1,7 @@
 
+# Build containers do not share the host loopback interface. They can reach a
+# host/LAN proxy through host.docker.internal (mapped below for Linux), or use
+# BUILD_NETWORK=host when the proxy only listens on 127.0.0.1 (docs/running.md).
 services:
   upload-permissions:
     image: alpine:3.20
@@ -46,6 +49,9 @@ services:
     build:
       context: .
       dockerfile: pdf_parser/Dockerfile
+      network: ${BUILD_NETWORK:-default}
+      extra_hosts:
+        - "host.docker.internal:host-gateway"
       args:
         HTTP_PROXY: ${HTTP_PROXY:-${ALL_PROXY:-}}
         HTTPS_PROXY: ${HTTPS_PROXY:-${ALL_PROXY:-}}
@@ -143,6 +149,9 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
+      network: ${BUILD_NETWORK:-default}
+      extra_hosts:
+        - "host.docker.internal:host-gateway"
       args:
         GOPROXY: ${GOPROXY:-https://proxy.golang.org,direct}
         # Prefer explicit HTTP(S)_PROXY. In WSL/Docker Desktop setups that
@@ -267,6 +276,9 @@ services:
     build:
       context: .
       dockerfile: web/Dockerfile
+      network: ${BUILD_NETWORK:-default}
+      extra_hosts:
+        - "host.docker.internal:host-gateway"
       args:
         HTTP_PROXY: ${HTTP_PROXY:-${ALL_PROXY:-}}
         HTTPS_PROXY: ${HTTPS_PROXY:-${ALL_PROXY:-}}
