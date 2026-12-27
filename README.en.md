@@ -1,141 +1,74 @@
-# paper_manager
+# paper-manager
 
-[中文](README.md) | [English](README.en.md)
+[中文](README.md) · [Quick start](#quick-start) · [MCP setup](#mcp-setup) · [Documentation](docs/README.md)
 
-A local application for reading papers and organizing research. Keep PDFs, metadata, references,
-and section notes together; jump from notes to PDF evidence, or connect an MCP-capable agent to
-read individual papers and compare papers in a Base collection.
+paper-manager is a self-hosted library for research papers with a PDF reader, Markdown notes, and reference management. Connect Codex or Claude Code over MCP to search your library, read papers, and update notes.
+
+## Codex + MCP demo
+
+![Codex imports Attention Is All You Need. The dashboard shows PDF parsing, metadata matching, and references. The reader shows nested notes linked to the original figures and tables.](docs/demo/attention.en.gif)
 
 ## Features
 
-- **Paper library**: batch-import files or supported paper URLs with metadata, optionally skip automatic source lookup, and search titles/authors/tags.
-- **PDF reading**: navigate outlines, select text or parsed blocks, and follow evidence links.
-  Hover over a citation index to filter reference candidates; click to navigate within the PDF.
-  Selected-text translation is available.
-- **Section notes**: read and edit Markdown with H1–H3 navigation, continuous reading within a
-  section hierarchy, partial edits, import/export, and links back to PDF evidence.
-- **References**: extract bibliographies, enrich them through arXiv, Semantic Scholar, OpenAlex,
-  and Crossref, link papers already in the library, and request reference PDFs.
-- **Base collections**: group papers, generate bibliography snapshots, and use the reading skill
-  to produce comparison and summary reports.
-- **Agent integration**: MCP tools for search, reading, notes, collections, and references;
-  separate library and reading skills.
-- **Processing status**: inspect stages and cancel or retry work.
+- **Library** — Import PDFs or paper URLs in batches, search by title, author, or tag, and group papers into collections.
+- **PDF reader** — Navigate the outline, translate selected text, and hover over citations to see matching references.
+- **Markdown notes** — Edit individual sections, import or export a full set of notes, and link directly to passages, figures, and tables in the PDF.
+- **References** — Retrieve metadata from arXiv, Semantic Scholar, OpenAlex, and Crossref. Link references to papers in your library and export collections as BibTeX.
 
-Extraction and external lookups can miss or misidentify information; check results against the PDF.
-Agent reading and summaries require your own MCP-capable client and model. No LLM service is included.
+## Quick start
 
-## Choose a startup method
+### Desktop package
 
-| Method | Suitable for | Requirements |
-| --- | --- | --- |
-| Unpack and run | Using the application directly | A complete package for your platform; no Docker or development tools |
-| Docker Compose | Container deployment | Docker Engine / Docker Desktop with Compose |
-| Source development | Changing the code | Go, Node.js, Python, Docker Compose, Make, and Bash |
+If you have a release candidate for your platform, extract the entire archive and keep the `bundle/` directory in place. On Windows, double-click `paper_manager.exe`. On Linux or macOS, run `./paper_manager` from the extracted directory.
 
-### Unpack and run
-
-Packages are currently internal candidates; no official release has been published.
-See [platform validation](packaging/desktop/VALIDATION.md) for tested revisions and limits.
-Full Windows/macOS acceptance of the new root-entry layout remains pending.
-
-1. Obtain the package for your platform and **extract the entire archive**.
-2. On Windows, open `paper_manager.exe` at the archive root. On Linux/macOS, run `./paper_manager`.
-3. The management page opens in your browser. On first use, select “首次初始化 / 重试”
-   (initialize/retry), wait for completion, then select “启动” (start).
-4. Reuse the same entry on subsequent launches. Select “退出 Launcher” to exit;
-   closing the browser does not stop the services.
-
-Data defaults to `data/` inside the extracted directory. Edit root `launcher.json` for ports (defaults `28450–28455`); unavailable ports require a manual change and restart. Other startup settings live in `.launcher_env`.
-Edit ports and concurrency in the management page while Launcher is running and application services are stopped. Use full ASCII paths on Windows.
-Copy the two directories under `skills/` into your Agent client and use MCP connection settings from the management page.
-To select a data directory:
-
-```powershell
-.\paper_manager.exe --data-dir C:/paper_manager_data
-```
-
-See [usage and maintenance](packaging/desktop/USER.md) for default data locations,
-manual updates preserving data and removal; see [building packages](packaging/desktop/BUILD.md)
-for producing your own bundle. Supporting documentation is maintained in Chinese, except existing
-packaging reference materials.
+On first launch, select **首次初始化 / 重试** (Initialize / Retry) on the management page, then **启动** (Start). Select **退出 Launcher** (Exit Launcher) to stop the services. The desktop package has no stable release yet. See the [desktop guide](packaging/desktop/USER.md) and [build instructions](packaging/desktop/BUILD.md).
 
 ### Docker Compose
 
-The root configuration builds from source. An image-only deployment configuration and
-local validation are documented in [Docker preparation](packaging/docker/README.md);
-container images have not been published yet.
-
-From the repository root:
+Install Git, Docker, and Docker Compose, then run the following commands.
 
 ```bash
+git clone https://github.com/Aciv/paper-manager.git
+cd paper-manager
 docker compose up --build -d
 ```
 
-Open <http://localhost:5173>. The API uses port `8080` by default.
-For custom settings, copy `.env.example` to `.env`; Compose forwards only variables declared in its configuration.
+Open <http://localhost:5173>. Uploaded files live in `data/uploads/` by default, and the database uses a Docker volume. Run `docker compose down` to stop the services and keep your data.
+
+### Run from source
+
+On Linux or WSL, install [Go](go.mod), Node.js 22+, Python 3.12+, Docker Compose, and Make. Run these commands in Bash from the repository root.
 
 ```bash
-docker compose logs -f api parser  # Follow logs
-docker compose down              # Stop services, retain database volumes
-```
-
-Uploaded files default to `data/uploads/`; the database uses a Docker volume.
-`docker compose down -v` deletes database volumes: omit `-v` for routine shutdown.
-See the [running guide](docs/running.md) for proxies, ports, and storage.
-
-### Source development
-
-These commands target Linux/WSL with Bash. Install Go (version in `go.mod`), Node.js 22+,
-Python 3.12+, Docker Compose, and Make, then prepare dependencies:
-
-```bash
-cp .env.example .env
+test -f .env || cp .env.example .env
 python3 -m venv .venv
 .venv/bin/python -m pip install -r pdf_parser/requirements.txt
 npm --prefix web ci
 make dev
 ```
 
-Docker runs PostgreSQL and Redis; the API, parser, and frontend run on the host.
-Open <http://127.0.0.1:5173>. Logs are in `Logs/dev/`.
-Press `Ctrl+C` to stop source services, then `make dev-stop` to stop PostgreSQL/Redis while retaining data.
-See the [running guide](docs/running.md) for individual services, port overrides, and native Windows notes.
+Docker runs PostgreSQL and Redis. The API, parser, and frontend run on the host. Open <http://127.0.0.1:5173>. Press `Ctrl+C` to stop the local processes, then run `make dev-stop` to stop PostgreSQL and Redis.
 
-## Key settings
+## MCP setup
 
-Source/container settings use the root `.env`. The unpacked Launcher uses an optional
-`.launcher_env` and does not read the service `.env`. Keep real credentials out of Git.
+Enable MCP on the server and set an access token, then register the server with Codex CLI. For the desktop package, use the address and token shown on the management page.
 
-| Setting | Purpose |
-| --- | --- |
-| `DATABASE_URL`, `REDIS_ADDR` | Database and task queue connections for source runs |
-| `UPLOAD_DIR` | File storage; API and parser must access the same files |
-| `HTTP_ADDR`, `PARSER_GRPC_ADDR` | API bind address and parser connection/listener address |
-| `VITE_PORT`, `VITE_API_PROXY_TARGET` | Development frontend port and API proxy target |
-| `FILE_MAX_UPLOAD_SIZE` | Single-file upload limit; default 100 MiB |
-| `PAPER_EXTRACTION_ENGINE` | Extraction mode; example uses `hybrid`; also `rules`, `shadow`, `crf` |
-| `PARSER_IMAGE_DPI` | Parsed image/table preview resolution; default 144 |
-| `MCP_ENABLED`, `MCP_ADDR`, `MCP_TOKEN` | MCP access; a configured token requires Bearer authentication |
-| `LOG_LEVEL`, `LOG_PATH` | Log level and file location |
-| `LAUNCHER_DATA_DIR`, `LAUNCHER_OPEN_BROWSER` | Launcher data directory and browser launch behavior |
+```bash
+codex mcp add papers-manager \
+  --url http://127.0.0.1:8090/mcp \
+  --bearer-token-env-var PAPERS_MANAGER_MCP_TOKEN
+```
 
-See [.env.example](.env.example), [.launcher_env.example](.launcher_env.example), and the
-[running guide](docs/running.md) for configuration scope, concurrency, and external lookup settings.
+Before starting Codex, set `PAPERS_MANAGER_MCP_TOKEN` to the server’s `MCP_TOKEN` value. The client and web app share the same library. If you use an external model, your client may send paper text, page images, and notes to the model provider.
 
-## Connect an agent
+To import local files as shown in the demo, set `MCP_LOCAL_IMPORT_ROOT`. With Docker, also mount the directory containing the PDFs as a read-only volume at that path in the API container, for example `/imports`.
 
-Follow the [MCP and skill setup guide](docs/mcp/agent-installation.md).
-Source runs require `MCP_ENABLED=true`; for Launcher runs, copy the actual connection settings
-from the management page.
+[Server and client configuration](docs/mcp/agent-installation.md) · [MCP tools](docs/mcp/papers-manager-tools.md) · [Agent Skills](agent-skills/README.md)
 
-- `papers-manager-library`: import, metadata, collections, and references.
-- `papers-manager-reading`: layered reading, single/batch notes, evidence, and Base summary/comparison reports.
+## Development
 
-## Documentation and license
+[Local development](docs/running.md) · [Architecture](docs/architecture.md) · [Notes and PDF links](docs/reading-note-agent-contract.md) · [Report an issue](https://github.com/Aciv/paper-manager/issues)
 
-[Documentation index](docs/README.md) · [Architecture](docs/architecture.md) ·
-[Reading-note contract](docs/reading-note-agent-contract.md) · [MCP tool contract](docs/mcp/papers-manager-tools.md)
+## License
 
-Project-owned code is licensed under [MIT](LICENSE). Bundled dependencies retain their own terms;
-see [third-party notices](packaging/desktop/THIRD_PARTY_NOTICES.md).
+[MIT](LICENSE) · [Third-party notices](packaging/desktop/THIRD_PARTY_NOTICES.md)
