@@ -9,7 +9,7 @@ import tarfile
 import tempfile
 import zipfile
 
-from desktop_bundle import inventory, sha256, verify
+from desktop_bundle import inventory, render_user_guide, sha256, verify
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -99,7 +99,9 @@ def package_user(bundle: Path, output: Path) -> Path:
         name, script = uninstall_entry(target)
         (staging / name).write_bytes(script.encode("utf-8"))
         (staging / name).chmod(0o755)
-        shutil.copy2(ROOT / "packaging/desktop/USER.md", staging / "README.md")
+        (staging / "README.md").write_text(
+            render_user_guide(ROOT / "packaging/desktop/USER.md", manifest["application"]), encoding="utf-8",
+        )
         shutil.copytree(bundle / "skills", staging / "skills")
         (staging / ".launcher_env").write_text(
             "# Optional Launcher overrides. Restart Launcher after editing.\n"

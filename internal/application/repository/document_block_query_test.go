@@ -121,6 +121,16 @@ func TestQueryBlocksPostgres(t *testing.T) {
 	if err != nil || result.Total != 2 || result.Items[0].Ordinal != 4 {
 		t.Fatalf("range blocks: %+v %v", result, err)
 	}
+	// Chunk source maps use one scoped query and omit duplicated block text.
+	q = types.DocumentBlockQuery{Mode: "blocks", Page: 1, PageSize: 20,
+		CodepointRange: &types.BlockRange{Start: 12, End: 24}, LocationsOnly: true,
+		ExpectedGeneration: &gen,
+	}
+	result, err = repo.QueryBlocks(ctx, id, q)
+	if err != nil || result.Total != 2 || len(result.Items) != 2 || result.Items[0].Ordinal != 1 ||
+		result.Items[1].Ordinal != 2 || result.Items[0].Text != "" || result.Items[0].Location == nil {
+		t.Fatalf("compact chunk mappings: %+v %v", result, err)
+	}
 	gen = 8
 	q.ExpectedGeneration = &gen
 	if _, err := repo.QueryBlocks(ctx, id, q); !errors.Is(err, types.ErrSourceSnapshotChanged) {

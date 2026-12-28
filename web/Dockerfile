@@ -10,13 +10,14 @@ COPY web/package.json web/package-lock.json ./
 RUN HTTP_PROXY="$HTTP_PROXY" HTTPS_PROXY="${HTTPS_PROXY:-$HTTP_PROXY}" NO_PROXY="$NO_PROXY" \
     http_proxy="$HTTP_PROXY" https_proxy="${HTTPS_PROXY:-$HTTP_PROXY}" no_proxy="$NO_PROXY" \
     npm ci --include=optional
+COPY product.json /product.json
 COPY web .
 ARG VITE_API_URL=/api/document
 ENV VITE_API_URL=$VITE_API_URL
 RUN npm run build
 
 FROM nginx:1.27-alpine
-ARG VERSION=1.0.1
+ARG VERSION=dev
 ARG VCS_REF=unknown
 LABEL org.opencontainers.image.title="paper_manager web" \
       org.opencontainers.image.version=$VERSION \

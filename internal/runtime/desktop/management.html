@@ -5,16 +5,16 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="color-scheme" content="light">
     <meta name="theme-color" content="#000000">
-    <title>paper_manager · 本地服务</title>
+    <title>{{.DisplayName}} · 本地服务</title>
     <link rel="stylesheet" href="/management.css">
     <script src="/management.js" defer></script>
   </head>
   <body>
     <header class="masthead">
       <div class="masthead-inner">
-        <a class="brand" href="/" aria-label="paper_manager 本地服务">
+        <a class="brand" href="/" aria-label="{{.DisplayName}} 本地服务">
           <span class="brand-mark" aria-hidden="true">PM</span>
-          <span class="brand-name">paper_manager</span>
+          <span class="brand-name">{{.DisplayName}}</span>
         </a>
         <div class="masthead-right">
           <strong id="state" class="masthead-state" data-state="loading" role="status" aria-live="polite">正在读取状态</strong>
@@ -26,7 +26,7 @@
 
     <section class="banner">
       <div class="banner-inner">
-        <p class="banner-meta">paper_manager · 本地服务 · Launcher 1.0.0</p>
+        <p class="banner-meta">{{.DisplayName}} · 本地服务 · Launcher {{.Version}}</p>
         <h1>本地服务</h1>
       </div>
     </section>
@@ -184,7 +184,7 @@
 
             <section class="info-section info-meta">
               <h3 class="info-label">版本</h3>
-              <p class="info-text">paper_manager Launcher 1.0.0</p>
+              <p class="info-text">{{.DisplayName}} Launcher {{.Version}}</p>
             </section>
 
             <p class="info-note">关闭此页面不会停止服务。使用「退出 Launcher」才会关闭本地服务。</p>
@@ -194,7 +194,7 @@
     </div>
     <dialog id="tutorial" class="tutorial" aria-labelledby="tutorial-title" aria-describedby="tutorial-intro">
       <div class="tutorial-heading">
-        <h2 id="tutorial-title">欢迎使用 paper_manager</h2>
+        <h2 id="tutorial-title">欢迎使用 {{.DisplayName}}</h2>
         <button id="close-tutorial" class="tutorial-close" type="button" aria-label="关闭使用说明">×</button>
       </div>
       <p id="tutorial-intro">这个页面负责启动和停止本地服务。首次使用按下面的步骤操作即可。</p>

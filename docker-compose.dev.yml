@@ -1,6 +1,8 @@
 # Fast local-development topology. Source processes (Go API, Python parser,
 # and Vite) run on the host; Docker owns only stateful dependencies.
 # This file deliberately excludes the api, parser, and web production images.
+# It only pulls PostgreSQL/Redis images and never builds, so the build proxy
+# settings (HTTP_PROXY / BUILD_NETWORK) from docker-compose.yml do not apply.
 name: papers-manager-dev
 
 services:

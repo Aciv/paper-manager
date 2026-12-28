@@ -3,6 +3,8 @@ package mcp
 import (
 	"context"
 	"encoding/json"
+
+	"paperMaster/internal/product"
 )
 
 type applicationInfoResult struct {
@@ -21,7 +23,7 @@ func (s *ToolServer) applicationInfo(_ context.Context, raw json.RawMessage) (an
 	if err := decodeToolArgs(raw, &input); err != nil {
 		return nil, err
 	}
-	result := applicationInfoResult{Name: "paper_manager", Version: serverVersion}
+	result := applicationInfoResult{Name: product.Info().DisplayName, Version: product.Info().Version}
 	if s.cfg.WebBaseURL == "" {
 		result.Diagnostics = []string{"web_base_url_not_configured"}
 		return result, nil

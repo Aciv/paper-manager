@@ -4,6 +4,28 @@
 第三方组件保留各自协议，见 [许可说明](THIRD_PARTY_NOTICES.md)。
 旧安装器与受管理升级的设计归档在 [packaging/archive](../archive/README.md)。
 
+## 产品名称与版本
+
+只编辑仓库根目录 [product.json](../../product.json)：
+
+- `display_name`：网页、Launcher、MCP 和 Release 展示名称。
+- `version`：应用版本，使用 MAJOR.MINOR.PATCH。
+- `id`：稳定产品标识；只改显示名称时保持它不变，避免旧数据身份不一致。
+- `license`：应用许可标识，实际许可文本仍来自 LICENSE。
+
+Go 编译时内嵌根文件，前端构建时注入，打包脚本直接读取；无需另改 npm 包或 MCP 清单的版本。
+私有 npm 包不再保存应用版本；MCP 工具清单只描述能力，运行时握手和 application_info 返回产品信息。
+USER.md 是发行用户指南模板，打包时按该包的元数据填入标题；旧包保留旧版本记录。
+
+```bash
+python scripts/product_metadata.py
+python scripts/product_metadata.py --field version
+```
+
+修改后重启开发服务或重新构建。编译好的程序和网页不会随源码 JSON 的后续修改而改变。
+发布时另写 `releases/<version>.md` 更新内容；Release 会从根文件读取名称与版本，创建对应草稿。
+预构建 Web 的 product.json 是自动生成的产物；打包发现其元数据与根文件不同会要求重建前端。
+
 ## 本机制作包
 
 以下命令只构建执行命令所在平台：Linux x86_64、Windows x86_64、macOS arm64。

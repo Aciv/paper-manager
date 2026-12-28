@@ -11,6 +11,9 @@ import (
 // original content, parsed Markdown, page-scoped blocks, block assets, and the
 // disposable reading structure. It never mutates document lifecycle or files.
 type DocumentReadingService interface {
+	GetDocumentMarkdownChunk(
+		ctx context.Context, id string, query types.DocumentMarkdownChunkQuery,
+	) (types.DocumentMarkdownChunk, error)
 	GetDocumentPageCounts(ctx context.Context, ids []string) (map[string]int, error)
 	GetDocumentPageCount(ctx context.Context, id string) (int, error)
 	QueryDocumentBlocks(ctx context.Context, id string, query types.DocumentBlockQuery) (types.DocumentBlockPage, error)

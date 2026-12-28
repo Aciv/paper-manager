@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"html"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -13,6 +14,7 @@ import (
 	"time"
 
 	"paperMaster/internal/logger"
+	"paperMaster/internal/product"
 )
 
 type shortcutRecord struct {
@@ -49,6 +51,10 @@ func (m *maintenance) writeShortcuts(ctx context.Context) error {
 	if m.record.ShortcutDir == "" {
 		return nil
 	}
+	displayName := m.record.Versions[m.record.Active].Product.DisplayName
+	if displayName == "" {
+		displayName = product.Info().DisplayName
+	}
 	if err := os.MkdirAll(m.record.ShortcutDir, 0700); err != nil {
 		return err
 	}
@@ -75,7 +81,8 @@ func (m *maintenance) writeShortcuts(ctx context.Context) error {
 	}
 	if runtime.GOOS == "windows" {
 		payload, err := json.Marshal(map[string]string{
-			"path": path, "entry": filepath.Join(m.program, "paper_manager.ps1"), "working": m.program,
+			"description": displayName,
+			"path":        path, "entry": filepath.Join(m.program, "paper_manager.ps1"), "working": m.program,
 		})
 		if err != nil {
 			return err
@@ -84,7 +91,7 @@ func (m *maintenance) writeShortcuts(ctx context.Context) error {
 			"$s = (New-Object -ComObject WScript.Shell).CreateShortcut($p.path); " +
 			"$s.TargetPath = Join-Path $env:SystemRoot 'System32\\WindowsPowerShell\\v1.0\\powershell.exe'; " +
 			"$s.Arguments = '-NoProfile -ExecutionPolicy Bypass -File \"' + $p.entry + '\"'; " +
-			"$s.WorkingDirectory = $p.working; $s.Description = 'paper_manager'; $s.Save()"
+			"$s.WorkingDirectory = $p.working; $s.Description = $p.description; $s.Save()"
 		ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 		defer cancel()
 		powershell := filepath.Join(os.Getenv("SYSTEMROOT"), "System32", "WindowsPowerShell", "v1.0", "powershell.exe")
@@ -103,7 +110,7 @@ func (m *maintenance) writeShortcuts(ctx context.Context) error {
 		}
 		version := m.record.Versions[m.record.Active].Product.Version
 		plist := "<?xml version=\"1.0\"?><plist version=\"1.0\"><dict>" +
-			"<key>CFBundleName</key><string>paper_manager</string>" +
+			"<key>CFBundleName</key><string>" + html.EscapeString(displayName) + "</string>" +
 			"<key>CFBundleIdentifier</key><string>org.paper-manager.desktop</string>" +
 			"<key>CFBundleExecutable</key><string>paper_manager</string>" +
 			"<key>CFBundlePackageType</key><string>APPL</string>" +
@@ -117,7 +124,7 @@ func (m *maintenance) writeShortcuts(ctx context.Context) error {
 			return err
 		}
 	} else {
-		content := "[Desktop Entry]\nType=Application\nName=paper_manager\nTerminal=false\nCategories=Office;\nExec=" +
+		content := "[Desktop Entry]\nType=Application\nName=" + displayName + "\nTerminal=false\nCategories=Office;\nExec=" +
 			desktopArgument(filepath.Join(m.program, "paper_manager")) + "\n"
 		if err := os.WriteFile(path, []byte(content), 0700); err != nil {
 			return err

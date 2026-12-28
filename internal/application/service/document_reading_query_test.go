@@ -43,7 +43,7 @@ func TestDocumentBlockQueryValidation(t *testing.T) {
 			t.Fatalf("%+v: %v", q, err)
 		}
 	}
-	query := types.DocumentBlockQuery{SectionOrdinal: &ordinal}
+	query := types.DocumentBlockQuery{Range: &types.BlockRange{Start: 0, End: 2}}
 	if _, err := svc.QueryDocumentBlocks(context.Background(), id, query); err != nil {
 		t.Fatal(err)
 	}

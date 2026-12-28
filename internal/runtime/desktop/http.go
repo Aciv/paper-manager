@@ -5,14 +5,19 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"html/template"
 	"io"
 	"net/http"
 	"os"
 	"path/filepath"
+
+	"paperMaster/internal/product"
 )
 
 //go:embed management.html
 var managementPage string
+
+var managementTemplate = template.Must(template.New("management").Parse(managementPage))
 
 // Handler is a local management page with no login. Host and same-origin write
 // checks prevent other websites from controlling the application's lifecycle.
@@ -39,7 +44,7 @@ func (r *Runtime) Handler() http.Handler {
 			switch req.URL.Path {
 			case "/":
 				w.Header().Set("Content-Type", "text/html; charset=utf-8")
-				_, _ = io.WriteString(w, managementPage)
+				_ = managementTemplate.Execute(w, product.Info())
 				return
 			case "/management.js":
 				w.Header().Set("Content-Type", "text/javascript; charset=utf-8")

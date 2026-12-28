@@ -34,6 +34,9 @@ type DocumentOutline struct {
 }
 
 type DocumentOutlineSection struct {
+	// Disposable byte offsets are computed with the reading index, never persisted.
+	MarkdownByteStart      int     `json:"-"`
+	MarkdownByteEnd        int     `json:"-"`
 	Ordinal                int     `json:"ordinal"`
 	Title                  string  `json:"title"`
 	Level                  int     `json:"level"`
@@ -175,10 +178,14 @@ func finiteNonNegative(values ...float64) bool {
 // are read from their manifest/section files, and evidence links are interpreted
 // by their consumers.
 type DocumentReadingStructure struct {
-	SchemaVersion         int             `json:"schemaVersion"`
-	DocumentID            string          `json:"documentId"`
-	RecognitionGeneration int64           `json:"recognitionGeneration"`
-	Fingerprint           string          `json:"fingerprint"`
-	Outline               DocumentOutline `json:"outline"`
-	Diagnostics           []string        `json:"diagnostics,omitempty"`
+	SourceByteLength      int              `json:"-"`
+	SourceCodepointLength int              `json:"-"`
+	SchemaVersion         int              `json:"schemaVersion"`
+	DocumentID            string           `json:"documentId"`
+	RecognitionGeneration int64            `json:"recognitionGeneration"`
+	Fingerprint           string           `json:"fingerprint"`
+	Outline               DocumentOutline  `json:"outline"`
+	Diagnostics           []string         `json:"diagnostics,omitempty"`
+	ReadingOutline        *DocumentOutline `json:"readingOutline,omitempty"`
+	ReadingIndexVersion   int              `json:"readingIndexVersion,omitempty"`
 }

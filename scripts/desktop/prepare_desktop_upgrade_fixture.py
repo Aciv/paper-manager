@@ -65,7 +65,7 @@ def main():
     if os.name == "nt":
         for name in ("cyggcc_s-seh-1.dll", "cygiconv-2.dll", "cygintl-8.dll", "cygstdc++-6.dll"):
             (output / "redis" / name).unlink(missing_ok=True)
-    manifest["application"] = json.loads((ROOT / "packaging/desktop/product.json").read_text())
+    manifest["application"] = json.loads((ROOT / "product.json").read_text())
     manifest["compatibility"] = {"postgres_major": 17, "data_format": 1, "task_payload": 1}
     manifest["revision"] = "local-working-tree-d4-fixture"
     manifest["fixture_only"] = True

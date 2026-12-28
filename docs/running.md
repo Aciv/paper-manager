@@ -132,15 +132,18 @@ export NO_PROXY=localhost,127.0.0.1,postgres,redis,parser,api,web
 docker compose up --build -d
 ```
 
-替换实际端口；Compose 已为 Linux 配置宿主机网关映射。如果 Linux/WSL 代理只接受
-本机回环连接，可在支持 host 构建网络的环境使用：
+替换实际端口；Compose 已为 Linux 配置宿主机网关映射。代理需要接受来自 Docker
+网桥的访问（例如开启局域网连接），该方式才可用。如果 Linux/WSL 代理只接受本机
+回环连接，可在支持 host 构建网络的环境使用：
 
 ```bash
 BUILD_NETWORK=host HTTP_PROXY=http://127.0.0.1:7890 \
   HTTPS_PROXY=http://127.0.0.1:7890 docker compose up --build -d
 ```
 
-这些代理参数用于镜像构建，不等于给应用的外部元数据请求配置了运行时代理。
+这些代理参数只用于 `docker-compose.yml` 的镜像构建，不等于给应用的外部元数据
+请求配置了运行时代理；`docker-compose.dev.yml` 只启动 PostgreSQL/Redis，不会
+构建镜像，也不使用这些构建参数。
 
 ## 3. 源码开发
 

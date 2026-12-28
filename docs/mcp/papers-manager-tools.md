@@ -6,6 +6,9 @@
 四组。精确的工具名称、必填项、枚举和输入模式见[机器清单](papers-manager-tools.json)；
 本文解释行为、边界和消费者应遵守的规则。JSON 字段与工具标识符不翻译。
 
+运行时名称和应用版本来自仓库根 product.json；机器清单的 server 仅保留传输与工具前缀，
+不再重复记录产品名称/版本。客户端通过 MCP 握手或 application_info 读取实际构建的元数据。
+
 ## 设计边界
 
 MCP 是应用服务的适配层，与 HTTP 共用数据库、文件存储、服务和笔记 revision 规则。
@@ -497,3 +500,11 @@ notes 合法空白目录与“没有 notes”不同；`revision` 为已提交元
 
 主 agent 验证多篇笔记是否存在或已形成章节时优先用此入口，避免逐篇 reading_note_outline/export。
 只有要读 description 或修订目标正文时才使用单篇工具；批量目录缺失与笔记质量不足也应分别报告。
+
+### 原文分段读取
+
+`document_read_section` 新增显式 `mode=markdown_chunk`，`index=source|reading`、
+`max_bytes` 和 `cursor`；`document_read_markdown` 新增 `mode=chunk` 用于无目录时顺序
+续读。默认 12 KiB 正文，最大 48 KiB，返回来源链接、独立完整性状态和续读游标。
+旧的完整读取及 blocks/range 模式保留。新阅读索引不改变原生目录 ordinal。
+契约、旧数据按需修复和兼容细节见 [原文目录与分段阅读](../source-reading.md)。

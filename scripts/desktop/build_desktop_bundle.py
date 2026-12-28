@@ -13,7 +13,7 @@ import subprocess
 import tempfile
 import tarfile
 
-from desktop_bundle import download, extract, inventory, sha256, verify, write_json
+from desktop_bundle import download, extract, inventory, load_product, sha256, verify, write_json
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -70,6 +70,15 @@ def validate_prebuilt_inputs(web_dist: Path | None, wheel_dir: Path | None):
         raise ValueError("offline wheel directory must contain binary wheels")
 
 
+def validate_web_metadata(web_dist: Path, product: dict):
+    try:
+        embedded = json.loads((web_dist / "product.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError) as error:
+        raise ValueError("web metadata is missing or invalid; rebuild the frontend") from error
+    if embedded != product:
+        raise ValueError("prebuilt web metadata differs from product.json; rebuild the frontend")
+
+
 def install_windows_postgres_libraries(bundle: Path):
     """Use locked private MSVC DLLs, never a host redistributable installation."""
     python = bundle / "python"
@@ -106,11 +115,9 @@ def copy_cygwin_notices(archive: Path, destination: Path):
 
 def assemble(args):
     validate_prebuilt_inputs(args.web_dist, args.wheel_dir)
-    product = json.loads((ROOT / "packaging/desktop/product.json").read_text(encoding="utf-8"))
-    web_package = json.loads((ROOT / "web/package.json").read_text(encoding="utf-8"))
-    mcp = json.loads((ROOT / "internal/mcp/manifest.json").read_text(encoding="utf-8"))
-    if product["version"] != web_package["version"] or product["version"] != mcp["server"]["version"]:
-        raise ValueError("application versions differ; synchronize product, frontend and MCP metadata")
+    product = load_product(ROOT)
+    if args.web_dist is not None:
+        validate_web_metadata(args.web_dist, product)
     machine = platform.machine().lower()
     target = {("Linux", "x86_64"): "linux-x86_64", ("Windows", "amd64"): "windows-x86_64",
               ("Darwin", "arm64"): "macos-arm64"}.get((platform.system(), machine))
@@ -144,6 +151,7 @@ def assemble(args):
         if args.web_dist is None:
             run(args.npm, "ci", "--include=optional", cwd=ROOT / "web")
             run(args.npm, "run", "build", cwd=ROOT / "web")
+            validate_web_metadata(ROOT / "web/dist", product)
         shutil.copytree(args.web_dist or ROOT / "web/dist", bundle / "web")
         parser = bundle / "pdf_parser"
         parser.mkdir()
@@ -293,7 +301,7 @@ def assemble(args):
                        for name, version in (("PostgreSQL", "17.11"), ("Redis", "7.4.11"),
                                              ("CPython", "3.12.15"))]
         components.append({"type": "application", "name": product["display_name"], "version": product["version"],
-                           "licenses": [{"license": {"id": "MIT"}}]})
+                           "licenses": [{"license": {"id": product["license"]}}]})
         node_lock = json.loads((ROOT / "web/package-lock.json").read_text())
         components += [{"type": "library", "name": name.removeprefix("node_modules/"),
                         "version": p["version"]} for name, p in node_lock["packages"].items()
